@@ -1,0 +1,41 @@
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: monitoring
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: prometheus-config
+  namespace: monitoring
+data:
+  prometheus.yml: |
+    global:
+      scrape_interval: 15s
+      evaluation_interval: 15s
+
+    rule_files:
+      - /etc/prometheus/alert-rules.yml
+
+    scrape_configs:
+      - job_name: 'prometheus'
+        static_configs:
+          - targets: ['localhost:9090']
+
+      - job_name: 'uptimeops-spring-app'
+        metrics_path: '/actuator/prometheus'
+        static_configs:
+          - targets: ['uptimeops-sample-svc.default.svc.cluster.local:8080']
+
+  alert-rules.yml: |
+    groups:
+      - name: uptimeops-alerts
+        rules:
+          - alert: ServiceDown
+            expr: up{job="uptimeops-spring-app"} == 0
+            for: 30s
+            labels:
+              severity: critical
+            annotations:
+              summary: "UptimeOps monitored app is DOWN"
+              description: "Target {{ $labels.instance }} has been unreachable for 30 seconds."
