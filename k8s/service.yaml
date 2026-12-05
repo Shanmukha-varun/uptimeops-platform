@@ -4,6 +4,7 @@ metadata:
   name: ${APP_NAME}-svc
   labels:
     app: ${APP_NAME}
+    managed-by: uptimeops
 spec:
   type: NodePort
   selector:
@@ -12,4 +13,3 @@ spec:
     - name: http
       port: 8080
       targetPort: 8080
-      nodePort: 30080

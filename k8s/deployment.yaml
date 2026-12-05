@@ -4,6 +4,7 @@ metadata:
   name: ${APP_NAME}
   labels:
     app: ${APP_NAME}
+    managed-by: uptimeops
 spec:
   replicas: 1
   selector:
@@ -13,6 +14,7 @@ spec:
     metadata:
       labels:
         app: ${APP_NAME}
+        managed-by: uptimeops
       annotations:
         prometheus.io/scrape: "true"
         prometheus.io/path: "/actuator/prometheus"
