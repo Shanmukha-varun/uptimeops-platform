@@ -235,4 +235,47 @@ public ApplicationResponse updateMonitoring(
             updatedApplication);
 }
 
+
+    @Transactional
+    public ApplicationResponse updateAutoRecovery(
+            Long id, boolean enabled) {
+
+        Application application = applicationRepository
+                .findByIdForUpdate(id)
+                .orElseThrow(() -> new ApplicationException(
+                        HttpStatus.NOT_FOUND,
+                        "Application not found"));
+
+        if (application.getType() != ApplicationType.MANAGED) {
+            throw new ApplicationException(
+                    HttpStatus.BAD_REQUEST,
+                    "Automatic recovery requires a managed application");
+        }
+
+        if (enabled &&
+                (!hasText(application.getServiceUrl()) ||
+                 !hasText(application.getNamespace()))) {
+            throw new ApplicationException(
+                    HttpStatus.CONFLICT,
+                    "Deploy the application before enabling recovery");
+        }
+
+        application.setAutoRecoveryEnabled(enabled);
+
+        return ApplicationResponse.fromEntity(
+                applicationRepository.saveAndFlush(application));
+    }
+
+    @Transactional(readOnly = true)
+    public boolean isAutoRecoveryAllowed(String name) {
+
+        return applicationRepository.findByName(name)
+                .map(application ->
+                    application.getType() == ApplicationType.MANAGED &&
+                    application.isAutoRecoveryEnabled() &&
+                    hasText(application.getServiceUrl()) &&
+                    hasText(application.getNamespace()))
+                .orElse(false);
+    }
+
 }

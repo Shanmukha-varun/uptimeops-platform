@@ -189,7 +189,43 @@ def verify_app_http_health(app_name):
         return False, f"Health endpoint unreachable at {url}: {exc}"
 
 
+
+def recovery_allowed(app_name):
+    policy_url = os.getenv("UPTIMEOPS_POLICY_URL", "").strip()
+
+    if not policy_url or not WEBHOOK_SECRET:
+        logger.warning("Recovery policy configuration missing")
+        return False
+
+    try:
+        response = requests.get(
+            f"{policy_url.rstrip('/')}/{app_name}",
+            headers={
+                "X-UptimeOps-Webhook-Secret": WEBHOOK_SECRET
+            },
+            timeout=5,
+            allow_redirects=False,
+        )
+
+        return (
+            response.status_code == 200
+            and response.json().get("enabled") is True
+        )
+
+    except (requests.RequestException, ValueError, AttributeError) as exc:
+        logger.warning("Recovery policy unavailable: %s", exc)
+        return False
+
+
 def recover_deployment(app_name, trigger, reason_details):
+    if not recovery_allowed(app_name):
+        logger.info(
+            "Automatic recovery disabled or unavailable for %s",
+            app_name,
+        )
+        return
+
+
     if app_name in halted_apps:
         logger.warning(
             "HALTED: Skipping %s after reaching MAX_RETRIES_PER_APP=%d (retained in engine logs only).",

@@ -25,7 +25,9 @@ public class RecoveryWebhookSecurityConfig {
             String secret) throws Exception {
 
         http
-            .securityMatcher("/api/incidents/recovery")
+            .securityMatcher(
+                    "/api/incidents/recovery",
+                    "/api/recovery-policy/**")
 
             .csrf(AbstractHttpConfigurer::disable)
             .httpBasic(AbstractHttpConfigurer::disable)
@@ -43,6 +45,10 @@ public class RecoveryWebhookSecurityConfig {
                     HttpMethod.POST,
                     "/api/incidents/recovery"
                 )
+                .hasRole("JENKINS")
+                .requestMatchers(
+                    HttpMethod.GET,
+                    "/api/recovery-policy/**")
                 .hasRole("JENKINS")
                 .anyRequest().denyAll()
             )

@@ -1026,6 +1026,20 @@ function applicationCard(app) {
 
                 ` : ""}
 
+                ${managed && app.serviceUrl ? `
+
+                    <button class="secondary-button"
+                            data-action="toggle-recovery"
+                            data-id="${app.id}">
+
+                        ${app.autoRecoveryEnabled
+                            ? "Disable recovery"
+                            : "Enable recovery"}
+
+                    </button>
+
+                ` : ""}
+
                 ${deployable ? `
 
                     <button class="primary-button"
@@ -1220,6 +1234,36 @@ async function registerApplication(event) {
         submit.disabled = false;
 
         submit.textContent = "Register application";
+    }
+}
+
+async function toggleRecovery(id) {
+
+    const app = state.applications.find(a => a.id === id);
+
+    if (!app || app.type !== "MANAGED") return;
+
+    if (app.autoRecoveryEnabled && !window.confirm(
+        `Disable automatic recovery for ${app.name}?`
+    )) {
+        return;
+    }
+
+    try {
+
+        await mutate(
+            `/applications/${id}/auto-recovery`,
+            "PUT",
+            { enabled: !app.autoRecoveryEnabled }
+        );
+
+        toast("Automatic recovery configuration updated.");
+
+        await refreshAll();
+
+    } catch (error) {
+
+        toast(error.message, "error");
     }
 }
 
@@ -2131,6 +2175,18 @@ document.addEventListener("click", async event => {
         case "inspect-app":
 
             await inspectApplication(id);
+
+            break;
+
+        case "toggle-recovery":
+
+            button.disabled = true;
+
+            try {
+                await toggleRecovery(id);
+            } finally {
+                button.disabled = false;
+            }
 
             break;
 

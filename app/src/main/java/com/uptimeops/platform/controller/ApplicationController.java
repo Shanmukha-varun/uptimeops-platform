@@ -78,4 +78,15 @@ public ResponseEntity<ApplicationResponse> updateMonitoring(
     );
 }
 
+
+    @PutMapping("/{id}/auto-recovery")
+    public ResponseEntity<ApplicationResponse> updateAutoRecovery(
+            @PathVariable Long id,
+            @Valid @RequestBody MonitoringRequest request) {
+
+        return ResponseEntity.ok(
+                applicationService.updateAutoRecovery(
+                        id, request.enabled()));
+    }
+
 }
