@@ -124,8 +124,7 @@ pipeline {
 
                 script {
 
-                    if (!(params.REQUEST_ID ==~
-                        /[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}/)) {
+                    if (!params.REQUEST_ID.matches('[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}')) {
 
                         error('Invalid deployment request UUID')
                     }
