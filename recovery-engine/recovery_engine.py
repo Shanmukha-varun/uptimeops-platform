@@ -230,13 +230,12 @@ def main():
         for dep in get_managed_deployments():
             app_name = dep["metadata"]["name"]
 
-            if is_rollout_in_progress(dep):
-                logger.info("Rollout in progress for %s; skipping check to avoid Jenkins conflict.", app_name)
-                continue
-
             unhealthy, reason = check_deployment_pods_unhealthy(app_name)
             if unhealthy:
                 recover_deployment(app_name, reason)
+            elif is_rollout_in_progress(dep):
+                logger.info("Rollout in progress for %s (no hard pod errors); skipping to avoid Jenkins conflict.", app_name)
+                continue
             else:
                 if retry_counts.get(app_name, 0) > 0 or app_name in halted_apps:
                     logger.info("%s is healthy again; resetting retry counter.", app_name)

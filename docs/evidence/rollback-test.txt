@@ -1,0 +1,14 @@
+=== POD STATE BEFORE RECOVERY ===
+NAME                                READY   STATUS             RESTARTS   AGE
+uptimeops-sample-574dff85c8-xn5mx   0/1     ImagePullBackOff   0          3m2s
+uptimeops-sample-7984f5967c-wfw9d   1/1     Running            0          13m
+=== RUNNING RECOVERY ENGINE (60s WINDOW) ===
+2026-12-07 11:54:08,709 [INFO] UptimeOps Recovery Engine started (namespace=default, selector=managed-by=uptimeops, max_retries=3)
+2026-12-07 11:54:09,020 [WARNING] Triggering rollback for uptimeops-sample (attempt 1/3): Pod uptimeops-sample-574dff85c8-xn5mx in ImagePullBackOff
+2026-12-07 11:54:09,709 [ERROR] Post-recovery health check failed for uptimeops-sample: Service lookup failed (rc=1): Error from server (NotFound): services "uptimeops-sample" not found
+2026-12-07 11:54:09,710 [INFO] Webhook URL not configured. Event payload: {"event_id": "2af10314-b910-4341-bf91-c00c63e20697", "timestamp": "2026-12-07T11:54:09.709970+00:00", "app_name": "uptimeops-sample", "namespace": "default", "action": "rollback", "status": "FAILED", "reason": "Service lookup failed (rc=1): Error from server (NotFound): services \"uptimeops-sample\" not found", "attempt": 1, "max_retries": 3}
+2026-12-07 11:54:25,005 [INFO] uptimeops-sample is healthy again; resetting retry counter.
+=== POST-RECOVERY STATE ===
+NAME                                READY   STATUS    RESTARTS   AGE
+uptimeops-sample-7984f5967c-wfw9d   1/1     Running   0          14m
+shanmukhavarun/uptimeops-sample:1.0
