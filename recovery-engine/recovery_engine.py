@@ -177,14 +177,15 @@ def verify_app_http_health(app_name):
     node_port = ports[0].get("nodePort")
     cluster_ip = svc.get("spec", {}).get("clusterIP")
     port = ports[0].get("port", 8080)
-    url = f"http://127.0.0.1:{node_port}{HEALTH_PATH}" if node_port else f"http://{cluster_ip}:{port}{HEALTH_PATH}"
+    node_host = os.getenv("UPTIMEOPS_NODE_HOST", "127.0.0.1")
+    url = f"http://{node_host}:{node_port}{HEALTH_PATH}" if node_port else f"http://{cluster_ip}:{port}{HEALTH_PATH}"
 
     try:
         resp = requests.get(url, timeout=10)
-        if resp.status_code == 200 and "UP" in resp.text.upper():
+        if resp.status_code == 200 and resp.json().get("status") == "UP":
             return True, f"HTTP 200 UP from {url}"
         return False, f"Unhealthy HTTP response {resp.status_code} from {url}"
-    except requests.RequestException as exc:
+    except (requests.RequestException, ValueError) as exc:
         return False, f"Health endpoint unreachable at {url}: {exc}"
 
 
