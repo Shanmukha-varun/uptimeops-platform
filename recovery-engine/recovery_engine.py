@@ -153,12 +153,15 @@ def check_deployment_pods_unhealthy(app_name):
 
 def verify_app_http_health(app_name):
     rc, out, err = run_cmd(
-        ["kubectl", "get", "svc", app_name, "-n", NAMESPACE, "-o", "json"]
+        ["kubectl", "get", "svc", "-n", NAMESPACE, "-l", f"app={app_name}", "-o", "json"]
     )
     if rc != 0:
         return False, f"Service lookup failed (rc={rc}): {err}"
 
-    svc = json.loads(out)
+    items = json.loads(out).get("items", [])
+    if not items:
+        return False, f"No service found with label app={app_name}"
+    svc = items[0]
     ports = svc.get("spec", {}).get("ports", [])
     if not ports:
         return False, "No ports defined on service"

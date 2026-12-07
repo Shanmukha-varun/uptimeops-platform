@@ -1,10 +1,13 @@
+Target service: uptimeops-sample-svc
 === BEFORE LOAD ===
-NAME                   REFERENCE                     TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
-uptimeops-sample-hpa   Deployment/uptimeops-sample   cpu: 7%/50%   1         3         1          2d3h
-NAME                                READY   STATUS    RESTARTS   AGE
-uptimeops-sample-7984f5967c-wfw9d   1/1     Running   0          15m
-=== DURING LOAD (90s) ===
 NAME                   REFERENCE                     TARGETS       MINPODS   MAXPODS   REPLICAS   AGE
 uptimeops-sample-hpa   Deployment/uptimeops-sample   cpu: 3%/50%   1         3         1          2d3h
 NAME                                READY   STATUS    RESTARTS   AGE
-uptimeops-sample-7984f5967c-wfw9d   1/1     Running   0          16m
+uptimeops-sample-7984f5967c-wfw9d   1/1     Running   0          20m
+=== DURING LOAD (90s) ===
+NAME                   REFERENCE                     TARGETS         MINPODS   MAXPODS   REPLICAS   AGE
+uptimeops-sample-hpa   Deployment/uptimeops-sample   cpu: 443%/50%   1         3         3          2d3h
+NAME                                READY   STATUS    RESTARTS   AGE
+uptimeops-sample-7984f5967c-2ldk7   1/1     Running   0          55s
+uptimeops-sample-7984f5967c-626hg   1/1     Running   0          70s
+uptimeops-sample-7984f5967c-wfw9d   1/1     Running   0          22m
