@@ -1,0 +1,33 @@
+
+PLAY [Provision UptimeOps Kubernetes, Docker, Helm, and Trivy Node] ************
+
+TASK [Gathering Facts] *********************************************************
+ok: [uptimeops-node]
+
+TASK [Update apt cache and install base packages] ******************************
+ok: [uptimeops-node]
+
+TASK [Install Docker] **********************************************************
+ok: [uptimeops-node]
+
+TASK [Add ubuntu user to docker group] *****************************************
+ok: [uptimeops-node]
+
+TASK [Install k3s (Lightweight Kubernetes)] ************************************
+ok: [uptimeops-node]
+
+TASK [Configure kubeconfig for ubuntu user] ************************************
+changed: [uptimeops-node]
+
+TASK [Install Helm] ************************************************************
+ok: [uptimeops-node]
+
+TASK [Add Trivy GPG key and repository] ****************************************
+ok: [uptimeops-node]
+
+TASK [Install Trivy] ***********************************************************
+ok: [uptimeops-node]
+
+PLAY RECAP *********************************************************************
+uptimeops-node             : ok=9    changed=1    unreachable=0    failed=0    skipped=0    rescued=0    ignored=0   
+

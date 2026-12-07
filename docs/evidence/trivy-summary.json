@@ -1,5 +1,10 @@
 {
-  "trivyCritical": 9,
-  "trivyHigh": 42,
-  "scanStatus": "WARN"
+  "status": "FAIL",
+  "counts": {
+    "CRITICAL": 9,
+    "HIGH": 42,
+    "MEDIUM": 0,
+    "LOW": 0,
+    "UNKNOWN": 0
+  }
 }
