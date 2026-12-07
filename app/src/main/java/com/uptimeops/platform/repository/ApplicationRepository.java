@@ -7,6 +7,7 @@ import com.uptimeops.platform.enums.ApplicationStatus;
 
 import jakarta.persistence.LockModeType;
 
+import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -34,9 +35,20 @@ public interface ApplicationRepository
 
     long countByType(ApplicationType type);
 
+    // Active application records
+
+    List<Application> findByArchivedAtIsNull(Sort sort);
+
+    long countByArchivedAtIsNull();
+
+    long countByStatusAndArchivedAtIsNull(
+            ApplicationStatus status);
+
+    long countByTypeAndArchivedAtIsNull(
+            ApplicationType type);
+
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     @Query("SELECT a FROM Application a WHERE a.id = :id")
     Optional<Application> findByIdForUpdate(
             @Param("id") Long id);
-
 }

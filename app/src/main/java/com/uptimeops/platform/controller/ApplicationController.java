@@ -88,5 +88,13 @@ public ResponseEntity<ApplicationResponse> updateMonitoring(
                 applicationService.updateAutoRecovery(
                         id, request.enabled()));
     }
+    @DeleteMapping("/{id}")
+public ResponseEntity<Void> removeApplication(
+        @PathVariable Long id) {
+
+    applicationService.removeApplication(id);
+
+    return ResponseEntity.noContent().build();
+}
 
 }

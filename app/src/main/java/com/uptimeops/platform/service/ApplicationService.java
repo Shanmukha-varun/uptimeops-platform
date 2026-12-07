@@ -37,7 +37,13 @@ public class ApplicationService {
     @Transactional
     public ApplicationResponse registerApplication(
             ApplicationRequest request) {
+        if (applicationRepository.countByArchivedAtIsNull() >= 20) {
 
+            throw new ApplicationException(
+                    HttpStatus.CONFLICT,
+                    "Maximum application limit reached (20 applications)"
+            );
+        }
         String name = request.name()
                 .trim()
                 .toLowerCase(Locale.ROOT);
@@ -115,6 +121,8 @@ public class ApplicationService {
 
         application.setHealthUrl(request.healthUrl());
 
+        application.setMonitoringEnabled(true);
+
         application.setRepositoryUrl(null);
         application.setBranch(null);
         application.setNamespace(null);
@@ -154,7 +162,7 @@ public class ApplicationService {
     @Transactional(readOnly = true)
     public List<ApplicationResponse> getAllApplications() {
 
-        return applicationRepository.findAll(
+        return applicationRepository.findByArchivedAtIsNull(
                 Sort.by(Sort.Direction.DESC, "createdAt"))
                 .stream()
                 .map(ApplicationResponse::fromEntity)
@@ -192,7 +200,12 @@ public ApplicationResponse updateMonitoring(
                                     HttpStatus.NOT_FOUND,
                                     "Application not found"
                             ));
+    if (application.getArchivedAt() != null) {
 
+    throw new ApplicationException(
+            HttpStatus.CONFLICT,
+            "This application has been removed");
+}
     if (enabled) {
 
         if (application.getType() == ApplicationType.MANAGED &&
@@ -277,5 +290,36 @@ public ApplicationResponse updateMonitoring(
                     hasText(application.getNamespace()))
                 .orElse(false);
     }
+    @Transactional
+public void removeApplication(Long id) {
+
+    Application application =
+            applicationRepository.findByIdForUpdate(id)
+                    .orElseThrow(() ->
+                        new ApplicationException(
+                            HttpStatus.NOT_FOUND,
+                            "Application not found"));
+
+    if (application.getType() != ApplicationType.EXTERNAL) {
+
+        throw new ApplicationException(
+                HttpStatus.CONFLICT,
+                "Only external applications can be removed");
+    }
+
+    if (application.getArchivedAt() != null) {
+        return;
+    }
+
+    application.setMonitoringEnabled(false);
+
+    application.setAutoRecoveryEnabled(false);
+
+    application.setStatus(ApplicationStatus.UNKNOWN);
+
+    application.setArchivedAt(java.time.Instant.now());
+
+    applicationRepository.saveAndFlush(application);
+}
 
 }

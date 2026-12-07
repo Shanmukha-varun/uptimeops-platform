@@ -52,8 +52,11 @@ public class Application {
     @Column(name = "auto_recovery_enabled", nullable = false)
     private boolean autoRecoveryEnabled = false;
 
-    @Column(name = "last_checked_at")
-    private Instant lastCheckedAt;
+    @Column(name = "archived_at")
+private Instant archivedAt;
+
+@Column(name = "last_checked_at")
+private Instant lastCheckedAt;
 
     @Column(name = "created_at", nullable = false,
             updatable = false)
@@ -191,4 +194,11 @@ public class Application {
     public Instant getUpdatedAt() {
         return updatedAt;
     }
+    public Instant getArchivedAt() {
+    return archivedAt;
+}
+
+public void setArchivedAt(Instant archivedAt) {
+    this.archivedAt = archivedAt;
+}
 }

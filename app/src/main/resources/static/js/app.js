@@ -990,9 +990,11 @@ function applicationCard(app) {
 
                 <span>
                     Recovery:
-                    ${app.autoRecoveryEnabled
-                        ? "Enabled"
-                        : "Disabled"}
+                    ${!managed
+    ? "Not applicable"
+    : app.autoRecoveryEnabled
+        ? "Enabled"
+        : "Disabled"}
                 </span>
 
             </div>
@@ -1011,6 +1013,19 @@ function applicationCard(app) {
                         data-id="${app.id}">
                     Inspect ↗
                 </button>
+
+                ${!managed ? `
+
+    <button class="secondary-button"
+            style="color:#ef7777;border-color:#874747"
+            data-action="remove-app"
+            data-id="${app.id}">
+
+        Remove
+
+    </button>
+
+` : ""}
 
                 ${!managed ? `
 
@@ -1061,87 +1076,902 @@ function applicationCard(app) {
     `;
 }
 
+
+function suggestedHealthAction(check) {
+
+    if (!check) return "Wait for the next monitoring cycle.";
+
+    if (check.status === "UP") {
+        return "No corrective action required.";
+    }
+
+    const code = Number(check.httpStatusCode);
+    const message = String(check.message || "").toLowerCase();
+
+    if (code >= 300 && code < 400) {
+        return "Register the final HTTPS destination URL.";
+    }
+
+    if (code === 401 || code === 403) {
+        return "Check endpoint permissions and authentication.";
+    }
+
+    if (code === 404) {
+        return "Verify that the registered URL and endpoint path are correct.";
+    }
+
+    if (code === 429) {
+        return "Check server rate limits. Pause monitoring if necessary.";
+    }
+
+    if (code >= 500) {
+        return "Check application logs, hosting provider and upstream services.";
+    }
+
+    if (message.includes("dns")) {
+        return "Verify domain DNS records and public network accessibility.";
+    }
+
+    if (message.includes("ssl") || message.includes("tls")) {
+        return "Check certificate validity and TLS configuration.";
+    }
+
+    if (message.includes("timeout") || message.includes("timed out")) {
+        return "Check server responsiveness and network connectivity.";
+    }
+
+    if (message.includes("restricted")) {
+        return "Verify that the endpoint complies with the monitoring security policy.";
+    }
+
+    return "Check whether the application server is running and reachable.";
+}
+
+
+function responseTimeChart(history) {
+
+    const checks = [...history]
+        .filter(c =>
+            c.responseTimeMs != null &&
+            Number.isFinite(Number(c.responseTimeMs))
+        )
+        .sort((a, b) =>
+            new Date(a.checkedAt) - new Date(b.checkedAt)
+        )
+        .slice(-30);
+
+    if (!checks.length) {
+        return '<p class="form-hint">No response time data available.</p>';
+    }
+
+    const maximum = Math.max(
+        1,
+        ...checks.map(c => Number(c.responseTimeMs))
+    );
+
+    const scale = Math.ceil(maximum / 100) * 100;
+
+    const points = checks.map((check, index) => {
+
+        const x = 48 + index * 292 /
+            Math.max(1, checks.length - 1);
+
+        const y = 130 -
+            (Number(check.responseTimeMs) / scale) * 105;
+
+        return {
+            x,
+            y,
+            check
+        };
+    });
+
+    const line = points
+        .map(p => `${p.x},${p.y}`)
+        .join(" ");
+
+    return `
+        <svg viewBox="0 0 360 160"
+             style="width:100%;height:auto;margin-top:12px"
+             role="img"
+             aria-label="Health check response time history">
+
+            ${[0, 0.25, 0.5, 0.75, 1].map(ratio => {
+
+                const y = 130 - ratio * 105;
+
+                return `
+                    <line x1="48" y1="${y}"
+                          x2="340" y2="${y}"
+                          stroke="#777"
+                          stroke-opacity="0.25"
+                          stroke-dasharray="3 4"/>
+
+                    <text x="42" y="${y + 4}"
+                          fill="currentColor"
+                          font-size="9"
+                          text-anchor="end">
+                        ${Math.round(scale * ratio)}
+                    </text>
+                `;
+
+            }).join("")}
+
+            <text x="48" y="12"
+                  fill="currentColor"
+                  font-size="10">Milliseconds</text>
+
+            <polyline points="${line}"
+                      fill="none"
+                      stroke="#a3cf62"
+                      stroke-width="2"
+                      stroke-linejoin="round"/>
+
+            ${points.map(p => `
+                <circle cx="${p.x}"
+                        cy="${p.y}"
+                        r="3"
+                        fill="${p.check.status === "UP"
+                            ? "#a3cf62"
+                            : "#ef6464"}">
+                    <title>
+                        ${escapeHtml(formatDate(p.check.checkedAt))}
+                        — ${Number(p.check.responseTimeMs)} ms
+                        — ${escapeHtml(p.check.status)}
+                    </title>
+                </circle>
+            `).join("")}
+
+            <text x="48" y="150"
+                  fill="currentColor"
+                  font-size="9">Earlier</text>
+
+            <text x="340" y="150"
+                  fill="currentColor"
+                  font-size="9"
+                  text-anchor="end">Latest</text>
+
+        </svg>
+
+        <p class="form-hint">
+            Last ${checks.length} recorded checks.
+            Green: successful. Red: failed.
+            Failed checks show elapsed time before failure.
+        </p>
+    `;
+}
+
+
+async function loadManagedMetrics(id) {
+
+    const target = $("inspection-managed-metrics");
+
+    if (!target) return;
+
+    const grafanaLink = `
+        <a class="secondary-button"
+           href="http://40.192.100.121:30300"
+           target="_blank"
+           rel="noopener noreferrer">
+            Open Grafana dashboard ↗
+        </a>
+    `;
+
+    target.innerHTML = `
+        <h3>Application performance metrics</h3>
+        <p class="form-hint">
+            Fetching latest Prometheus metrics...
+        </p>
+    `;
+
+    try {
+
+        const data = await api(
+            `/applications/${id}/metrics`
+        );
+
+        if (!target.isConnected) return;
+
+        if (!data?.available) {
+
+            target.innerHTML = `
+
+                <h3>Application performance metrics</h3>
+
+                <p class="form-hint">
+                    ${escapeHtml(
+                        data?.message ||
+                        "Prometheus data unavailable"
+                    )}
+                </p>
+
+                ${grafanaLink}
+            `;
+
+            return;
+        }
+
+        const m = data.metrics || {};
+
+        const formatMetric = (value, unit, decimals = 2) => {
+
+            if (value == null ||
+                !Number.isFinite(Number(value))) {
+
+                return "N/A";
+            }
+
+            return `${Number(value).toFixed(decimals)} ${unit}`;
+        };
+
+        const metrics = [
+
+            [
+                "Scrape health",
+                m.scrapeHealth === 1
+                    ? "UP"
+                    : m.scrapeHealth === 0
+                        ? "DOWN"
+                        : "N/A"
+            ],
+
+            [
+                "CPU utilization",
+                formatMetric(m.cpuPercent, "%")
+            ],
+
+            [
+                "JVM heap memory",
+                formatMetric(m.heapMemoryMiB, "MiB")
+            ],
+
+            [
+                "HTTP request rate",
+                formatMetric(m.requestsPerSecond, "req/s")
+            ],
+
+            [
+                "Average HTTP latency",
+                formatMetric(m.averageLatencyMs, "ms")
+            ],
+
+            [
+                "Active JVM threads",
+                formatMetric(m.activeJvmThreads, "", 0)
+            ]
+
+        ];
+
+        target.innerHTML = `
+
+            <h3>Application performance metrics</h3>
+
+            <p class="form-hint">
+                Source: Prometheus · Latest samples
+            </p>
+
+            <div style="
+                display:grid;
+                grid-template-columns:repeat(2,minmax(0,1fr));
+                gap:10px;
+                margin:15px 0;
+            ">
+
+                ${metrics.map(([label,value]) => `
+
+                    <div class="record-card"
+                         style="padding:12px">
+
+                        <p class="form-hint">
+                            ${escapeHtml(label)}
+                        </p>
+
+                        <strong style="font-size:20px">
+                            ${escapeHtml(value)}
+                        </strong>
+
+                    </div>
+
+                `).join("")}
+
+            </div>
+
+            ${detailRow(
+                "Discovered targets",
+                data.instances?.length ?? 0
+            )}
+
+            ${detailRow(
+                "Fetched at",
+                formatDate(data.checkedAt)
+            )}
+
+            <p class="form-hint">
+                Request rate and latency use a five-minute
+                window. Scrape health is distinct from HTTP
+                application availability.
+            </p>
+
+            ${grafanaLink}
+        `;
+
+    } catch {
+
+        if (!target.isConnected) return;
+
+        target.innerHTML = `
+
+            <h3>Application performance metrics</h3>
+
+            <p class="form-hint">
+                Unable to retrieve Prometheus metrics.
+                Check whether the monitoring server is running.
+            </p>
+
+            ${grafanaLink}
+        `;
+    }
+}
+
+async function removeApplication(id) {
+
+    const app = state.applications.find(
+        a => a.id === id
+    );
+
+    if (!app || app.type !== "EXTERNAL") {
+        return;
+    }
+
+    const confirmed = window.confirm(
+
+        `Remove "${app.name}" from UptimeOps?\n\n` +
+
+        "Monitoring will stop and the application " +
+        "will be removed from the active dashboard.\n\n" +
+
+        "Historical records will be preserved."
+
+    );
+
+    if (!confirmed) return;
+
+    try {
+
+        await mutate(
+            `/applications/${id}`,
+            "DELETE"
+        );
+
+        toast("Application removed successfully.");
+
+        await refreshAll();
+
+    } catch (error) {
+
+        toast(error.message, "error");
+    }
+}
+
+
 async function inspectApplication(id) {
 
-    const app = state.applications.find(a => a.id === id);
+    const app = state.applications.find(
+        a => Number(a.id) === Number(id)
+    );
 
-    if (!app) return;
+    if (!app) {
+        toast("Application not found.", "error");
+        return;
+    }
 
     const dialog = $("inspection-dialog");
+    const content = $("inspection-content");
+
+    if (!dialog || !content) {
+        toast("Inspection panel not found.", "error");
+        return;
+    }
 
     $("inspection-title").textContent = app.name;
 
-    $("inspection-content").innerHTML = `
+    content.innerHTML = `
 
         ${statusBadge(app.status)}
 
         ${detailSection("Application configuration",
 
             detailRow("Application ID", app.id) +
+
             detailRow("Type", app.type) +
+
             detailRow("Description", app.description) +
-            detailRow("Repository", app.repositoryUrl) +
-            detailRow("Branch", app.branch) +
+
             detailRow("Health endpoint", app.healthUrl) +
+
+            detailRow("Repository", app.repositoryUrl) +
+
+            detailRow("Branch", app.branch) +
+
             detailRow("Service URL", app.serviceUrl) +
+
             detailRow("Namespace", app.namespace) +
-            detailRow("Monitoring", app.monitoringEnabled) +
-            detailRow("Last checked", formatDate(app.lastCheckedAt))
 
-        )}
+            detailRow(
+                "Monitoring",
+                app.monitoringEnabled ? "Enabled" : "Paused"
+            ) +
 
-        ${detailSection("Recent health checks",
-            heartbeat(app.id)
+            detailRow(
+                "Automatic recovery",
+                app.type === "EXTERNAL"
+                    ? "Not applicable"
+                    : app.autoRecoveryEnabled
+                        ? "Enabled"
+                        : "Disabled"
+            ) +
+
+            detailRow(
+                "Last checked",
+                formatDate(app.lastCheckedAt)
+            )
         )}
 
         <div id="inspection-health-summary"
              class="detail-section">
 
-            Loading 24-hour availability...
+            <h3>24-hour availability</h3>
+
+            <p class="form-hint">
+                Loading availability...
+            </p>
 
         </div>
+
+        <div id="inspection-diagnosis"
+             class="detail-section">
+
+            <h3>Latest health diagnosis</h3>
+
+            <p class="form-hint">
+                Loading health diagnosis...
+            </p>
+
+        </div>
+
+        <div id="inspection-performance"
+             class="detail-section">
+
+            <h3>Response time history</h3>
+
+            <p class="form-hint">
+                Loading response time data...
+            </p>
+
+        </div>
+
+        ${app.type === "MANAGED" ? `
+
+            <div id="inspection-managed-metrics"
+                 class="detail-section">
+
+                <h3>Application performance metrics</h3>
+
+                <p class="form-hint">
+                    Loading Prometheus metrics...
+                </p>
+
+            </div>
+
+        ` : ""}
+
+        <div id="inspection-recent-checks"
+             class="detail-section">
+
+            <h3>Recent health checks</h3>
+
+            <p class="form-hint">
+                Loading recent checks...
+            </p>
+
+        </div>
+
     `;
 
-    dialog.showModal();
+    // Always open the dialog for every application type.
+    // Never place this inside the MANAGED condition.
 
-    try {
-
-        const availability = await api(
-            `/applications/${id}/availability?hours=24`
-        );
-
-        const target = $("inspection-health-summary");
-
-        if (!dialog.open || !target) return;
-
-        const rows = Object.entries(availability || {})
-            .filter(([, value]) =>
-                value === null ||
-                typeof value !== "object"
-            )
-            .map(([key, value]) =>
-
-                detailRow(
-                    key.replace(/([A-Z])/g, " $1"),
-                    value
-                )
-            ).join("");
-
-        target.innerHTML = `
-            <h3>24-hour availability</h3>
-            ${rows || "No availability data yet."}
-        `;
-
-    } catch {
-
-        const target = $("inspection-health-summary");
-
-        if (target) {
-            target.textContent =
-                "Availability data is currently unavailable.";
-        }
+    if (!dialog.open) {
+        dialog.showModal();
     }
+
+    content.scrollTop = 0;
+    dialog.scrollTop = 0;
+
+    const summaryTarget =
+        $("inspection-health-summary");
+
+    const diagnosisTarget =
+        $("inspection-diagnosis");
+
+    const performanceTarget =
+        $("inspection-performance");
+
+    const checksTarget =
+        $("inspection-recent-checks");
+
+    // Fetch managed infrastructure metrics separately.
+
+    if (app.type === "MANAGED") {
+
+        loadManagedMetrics(app.id).catch(error => {
+
+            console.error(
+                "Managed metrics error:",
+                error
+            );
+
+        });
+    }
+
+    // Load availability independently.
+
+    const availabilityTask = (async () => {
+
+        try {
+
+            const availability = await api(
+                `/applications/${app.id}/availability?hours=24`
+            );
+
+            if (!summaryTarget.isConnected ||
+                !dialog.open) {
+
+                return;
+            }
+
+            const rows = Object.entries(
+                availability || {}
+            )
+
+                .filter(([, value]) =>
+                    value === null ||
+                    typeof value !== "object"
+                )
+
+                .map(([key, value]) =>
+
+                    detailRow(
+
+                        key.replace(
+                            /([A-Z])/g,
+                            " $1"
+                        ),
+
+                        value
+
+                    )
+
+                ).join("");
+
+            summaryTarget.innerHTML = `
+
+                <h3>24-hour availability</h3>
+
+                ${rows || `
+                    <p class="form-hint">
+                        No availability data yet.
+                    </p>
+                `}
+
+                <p class="form-hint">
+                    Calculated from recorded health checks.
+                </p>
+
+            `;
+
+        } catch (error) {
+
+            console.error(
+                "Availability error:",
+                error
+            );
+
+            if (!summaryTarget.isConnected) return;
+
+            summaryTarget.innerHTML = `
+
+                <h3>24-hour availability</h3>
+
+                <p class="form-hint">
+                    ${escapeHtml(error.message)}
+                </p>
+
+            `;
+        }
+
+    })();
+
+    // Load health history independently.
+
+    const historyTask = (async () => {
+
+        try {
+
+            const result = await api(
+                `/applications/${app.id}/health-checks`
+            );
+
+            if (!dialog.open ||
+                !diagnosisTarget.isConnected ||
+                !performanceTarget.isConnected ||
+                !checksTarget.isConnected) {
+
+                return;
+            }
+
+            const history = Array.isArray(result)
+
+                ? [...result].sort(
+                    (a, b) =>
+                        new Date(b.checkedAt) -
+                        new Date(a.checkedAt)
+                )
+
+                : [];
+
+            state.histories[app.id] = history;
+
+            const latest = history[0];
+
+            const activeIncidents =
+                state.incidents.filter(incident =>
+
+                    Number(incident.applicationId) ===
+                    Number(app.id) &&
+
+                    [
+                        "OPEN",
+                        "RECOVERING",
+                        "RECOVERY_FAILED"
+                    ].includes(incident.status)
+
+                );
+
+            // Latest diagnostic information.
+
+            diagnosisTarget.innerHTML = `
+
+                <h3>Latest health diagnosis</h3>
+
+                ${heartbeat(app.id)}
+
+                ${latest ? `
+
+                    <div style="margin-top:15px">
+
+                        ${statusBadge(latest.status)}
+
+                    </div>
+
+                    ${detailRow(
+
+                        "HTTP status",
+
+                        latest.httpStatusCode ??
+                            "No HTTP response"
+
+                    )}
+
+                    ${detailRow(
+
+                        "Elapsed time",
+
+                        latest.responseTimeMs == null
+
+                            ? "Unavailable"
+
+                            : `${latest.responseTimeMs} ms`
+
+                    )}
+
+                    ${detailRow(
+
+                        "Observed result",
+
+                        latest.message ||
+                            "No diagnostic message"
+
+                    )}
+
+                    ${detailRow(
+
+                        "Checked at",
+
+                        formatDate(latest.checkedAt)
+
+                    )}
+
+                    ${detailRow(
+
+                        "Suggested action",
+
+                        app.monitoringEnabled
+
+                            ? suggestedHealthAction(latest)
+
+                            : "Monitoring paused. Historical result."
+
+                    )}
+
+                ` : `
+
+                    <p class="form-hint">
+                        No health checks recorded yet.
+                    </p>
+
+                `}
+
+                ${detailRow(
+
+                    "Active incidents in recent records",
+
+                    activeIncidents.length
+
+                )}
+
+                ${activeIncidents.map(incident => `
+
+                    <div class="record-card"
+                         style="margin-top:12px;padding:12px">
+
+                        ${statusBadge(incident.status)}
+
+                        <h3>
+                            ${escapeHtml(incident.title)}
+                        </h3>
+
+                        <p>
+                            ${escapeHtml(incident.description)}
+                        </p>
+
+                        ${detailRow(
+
+                            "Failure observations",
+
+                            incident.failureCount
+
+                        )}
+
+                        ${detailRow(
+
+                            "Detected at",
+
+                            formatDate(incident.detectedAt)
+
+                        )}
+
+                    </div>
+
+                `).join("")}
+
+            `;
+
+            // Response time visualization.
+
+            performanceTarget.innerHTML = `
+
+                <h3>Response time history</h3>
+
+                ${responseTimeChart(history)}
+
+            `;
+
+            // Recent health check records.
+
+            checksTarget.innerHTML = `
+
+                <h3>Recent health checks</h3>
+
+                ${history.length
+
+                    ? history.slice(0, 10).map(check => `
+
+                        <div class="record-card"
+                             style="margin-top:10px;padding:12px">
+
+                            ${statusBadge(check.status)}
+
+                            ${detailRow(
+
+                                "Checked at",
+
+                                formatDate(check.checkedAt)
+
+                            )}
+
+                            ${detailRow(
+
+                                "HTTP status",
+
+                                check.httpStatusCode ??
+                                    "No response"
+
+                            )}
+
+                            ${detailRow(
+
+                                "Elapsed time",
+
+                                check.responseTimeMs == null
+
+                                    ? "Unavailable"
+
+                                    : `${check.responseTimeMs} ms`
+
+                            )}
+
+                            <p class="form-hint">
+
+                                ${escapeHtml(check.message)}
+
+                            </p>
+
+                        </div>
+
+                    `).join("")
+
+                    : `
+
+                        <p class="form-hint">
+                            No health checks available.
+                        </p>
+
+                    `
+
+                }
+
+            `;
+
+        } catch (error) {
+
+            console.error(
+                "Inspection health history error:",
+                error
+            );
+
+            [
+                diagnosisTarget,
+                performanceTarget,
+                checksTarget
+
+            ].forEach(target => {
+
+                if (!target.isConnected) return;
+
+                target.innerHTML = `
+
+                    <h3>Health information unavailable</h3>
+
+                    <p class="form-hint">
+
+                        ${escapeHtml(error.message)}
+
+                    </p>
+
+                `;
+
+            });
+        }
+
+    })();
+
+    await Promise.allSettled([
+        availabilityTask,
+        historyTask
+    ]);
 }
+
 
 /* =========================================
    APPLICATION REGISTRATION
@@ -1198,7 +2028,7 @@ async function registerApplication(event) {
 
         healthUrl: managed
             ? null
-            : $("app-health-url").value
+            : $("app-health-url").value.trim()
     };
 
     errorBox.hidden = true;
@@ -2171,6 +3001,21 @@ document.addEventListener("click", async event => {
             openDeployment(id || null);
 
             break;
+
+        case "remove-app":
+
+    button.disabled = true;
+
+    try {
+
+        await removeApplication(id);
+
+    } finally {
+
+        button.disabled = false;
+    }
+
+    break;
 
         case "inspect-app":
 

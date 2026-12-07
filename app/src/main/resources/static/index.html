@@ -797,20 +797,20 @@
         <div id="external-fields">
 
             <label for="app-health-url">
-                Approved health endpoint
+                Website / Health Endpoint URL
             </label>
 
-            <select id="app-health-url" name="healthUrl">
+            <input id="app-health-url"
+                   name="healthUrl"
+                   type="url"
+                   maxlength="1000"
+                   placeholder="https://www.example.org"
+                   autocomplete="off">
 
-                <option value="https://example.com">
-                    Example website
-                </option>
-
-                <option value="http://127.0.0.1:8082/actuator/health">
-                    Local DemoShop
-                </option>
-
-            </select>
+            <p class="form-hint">
+                Enter a public HTTPS website or API URL.
+                Monitoring starts automatically after registration.
+            </p>
 
         </div>
 

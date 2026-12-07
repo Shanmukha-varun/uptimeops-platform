@@ -82,22 +82,34 @@ public class ApplicationPolicy {
         }
     }
 
+
+    public boolean isApprovedHealthUrl(String healthUrl) {
+
+        return allowedHealthUrls.contains(healthUrl);
+    }
+
     public void validateHealthUrl(String healthUrl) {
 
         if (healthUrl == null || healthUrl.isBlank()) {
 
             throw new ApplicationException(
                     HttpStatus.BAD_REQUEST,
-                    "Health URL is required"
-            );
+                    "Health URL is required");
         }
 
-        if (!allowedHealthUrls.contains(healthUrl)) {
+        if (isApprovedHealthUrl(healthUrl)) {
+            return;
+        }
+
+        try {
+
+            PublicWebsitePolicy.validateUrl(healthUrl);
+
+        } catch (IllegalArgumentException exception) {
 
             throw new ApplicationException(
-                    HttpStatus.FORBIDDEN,
-                    "Health URL is not approved for monitoring"
-            );
+                    HttpStatus.BAD_REQUEST,
+                    "Enter a valid public HTTPS website URL");
         }
     }
 }

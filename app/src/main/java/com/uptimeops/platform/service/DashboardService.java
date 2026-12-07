@@ -43,7 +43,7 @@ public class DashboardService {
                 new LinkedHashMap<>();
 
         applications.put(
-            "total", applicationRepository.count()
+            "total", applicationRepository.countByArchivedAtIsNull()
         );
 
         for (ApplicationStatus status :
@@ -53,13 +53,13 @@ public class DashboardService {
                 status.name().toLowerCase(
                     java.util.Locale.ROOT
                 ),
-                applicationRepository.countByStatus(status)
+                applicationRepository.countByStatusAndArchivedAtIsNull(status)
             );
         }
 
         applications.put(
             "managed",
-            applicationRepository.countByType(
+            applicationRepository.countByTypeAndArchivedAtIsNull(
                 ApplicationType.MANAGED
             )
         );
