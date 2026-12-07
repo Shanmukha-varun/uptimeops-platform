@@ -96,6 +96,9 @@ public class RecoveryRecord {
     @Column(name = "updated_at", nullable = false)
     private Instant updatedAt;
 
+    @Column(unique = true, length = 36)
+    private String eventId;
+
     public RecoveryRecord() {
     }
 
@@ -232,5 +235,12 @@ public class RecoveryRecord {
 
     public Instant getUpdatedAt() {
         return updatedAt;
+    }
+    public String getEventId() {
+    return eventId;
+    }
+
+    public void setEventId(String eventId) {
+        this.eventId = eventId;
     }
 }

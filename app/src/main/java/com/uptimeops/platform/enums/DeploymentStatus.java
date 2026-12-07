@@ -11,6 +11,6 @@ public enum DeploymentStatus {
     VERIFYING,
     SUCCESS,
     FAILED,
-    CANCELLED
-
+    CANCELLED,
+    TEST_COMPLETED
 }

@@ -17,15 +17,16 @@ import java.util.Objects;
 
 @Service
 public class HealthCheckService {
-
+    private final IncidentService incidentService;
     private final ApplicationRepository applicationRepository;
     private final HealthCheckRepository healthCheckRepository;
 
     public HealthCheckService(
 
             ApplicationRepository applicationRepository,
-            HealthCheckRepository healthCheckRepository) {
-
+            HealthCheckRepository healthCheckRepository,
+            IncidentService incidentService) {
+        this.incidentService = incidentService;
         this.applicationRepository = applicationRepository;
         this.healthCheckRepository = healthCheckRepository;
     }
@@ -94,7 +95,7 @@ public class HealthCheckService {
                 result.checkedAt());
 
         applicationRepository.save(application);
-
+        incidentService.processHealthCheck(application, result);
         return true;
     }
 }

@@ -1,0 +1,975 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+
+    <meta name="viewport"
+          content="width=device-width, initial-scale=1.0">
+
+    <meta name="theme-color" content="#111412">
+
+    <title>UptimeOps — Mission Control</title>
+
+    <link rel="stylesheet" href="/css/style.css">
+
+    <script src="/js/app.js" defer></script>
+</head>
+
+<body>
+
+<div class="app-shell">
+
+    <!-- SIDEBAR -->
+
+    <aside class="sidebar" id="sidebar">
+
+        <a class="brand" href="#overview">
+
+            <div class="brand-symbol">
+                <svg viewBox="0 0 40 40">
+                    <path d="M7 28 L17 12 L23 23 L33 7"
+                          fill="none"
+                          stroke="currentColor"
+                          stroke-width="4"
+                          stroke-linecap="round"
+                          stroke-linejoin="round"/>
+                </svg>
+            </div>
+
+            <div>
+                <span class="brand-name">uptimeops<span>.</span></span>
+                <small>MISSION CONTROL</small>
+            </div>
+
+        </a>
+
+        <div class="workspace-switcher">
+
+            <span class="workspace-avatar">U</span>
+
+            <div>
+                <strong>UptimeOps Workspace</strong>
+                <small>Infrastructure operations</small>
+            </div>
+
+        </div>
+
+        <div class="navigation-label">WORKSPACE</div>
+
+        <nav id="navigation" class="navigation">
+
+            <button class="nav-item active"
+                    data-page="overview">
+                <span class="nav-icon">◈</span>
+                <span>Overview</span>
+            </button>
+
+            <button class="nav-item"
+                    data-page="applications">
+                <span class="nav-icon">▣</span>
+                <span>Applications</span>
+                <span id="nav-app-count"
+                      class="nav-count">—</span>
+            </button>
+
+            <button class="nav-item"
+                    data-page="deployments">
+                <span class="nav-icon">⇧</span>
+                <span>Deployments</span>
+            </button>
+
+            <button class="nav-item"
+                    data-page="incidents">
+                <span class="nav-icon">◇</span>
+                <span>Incidents</span>
+                <span id="nav-incident-count"
+                      class="nav-count">—</span>
+            </button>
+
+            <button class="nav-item"
+                    data-page="recoveries">
+                <span class="nav-icon">↻</span>
+                <span>Recovery history</span>
+            </button>
+
+            <button class="nav-item"
+                    data-page="security">
+                <span class="nav-icon">⬡</span>
+                <span>Security scans</span>
+            </button>
+
+        </nav>
+
+        <div class="navigation-label">INFRASTRUCTURE</div>
+
+        <div class="integration-links">
+
+            <a href="http://localhost:8080/job/uptimeops-deployment/"
+               target="_blank"
+               rel="noopener noreferrer">
+
+                <span class="integration-icon">J</span>
+                Jenkins
+                <span class="external-arrow">↗</span>
+
+            </a>
+
+            <a href="http://40.192.100.121:30090/targets"
+               target="_blank"
+               rel="noopener noreferrer">
+
+                <span class="integration-icon">P</span>
+                Prometheus
+                <span class="external-arrow">↗</span>
+
+            </a>
+
+            <a href="http://40.192.100.121:30300"
+               target="_blank"
+               rel="noopener noreferrer">
+
+                <span class="integration-icon">G</span>
+                Grafana
+                <span class="external-arrow">↗</span>
+
+            </a>
+
+        </div>
+
+        <div class="sidebar-footer">
+
+            <div class="environment-label">
+                <span class="status-dot"></span>
+                Local control plane
+            </div>
+
+            <small>UptimeOps / v1.0</small>
+
+        </div>
+
+    </aside>
+
+    <!-- MAIN WORKSPACE -->
+
+    <main class="main-content">
+
+        <header class="topbar">
+
+            <div class="breadcrumb">
+
+                <button id="menu-toggle"
+                        class="icon-button mobile-menu"
+                        aria-label="Toggle navigation">
+                    ☰
+                </button>
+
+                <span>Operations</span>
+                <span class="breadcrumb-divider">/</span>
+                <strong id="breadcrumb-page">Overview</strong>
+
+            </div>
+
+            <div class="topbar-actions">
+
+                <span id="last-updated"
+                      class="last-updated">
+                    Connecting...
+                </span>
+
+                <button id="refresh-button"
+                        class="icon-button"
+                        aria-label="Refresh dashboard"
+                        title="Refresh dashboard">
+                    ↻
+                </button>
+
+                <div id="platform-status"
+                     class="connection-status">
+
+                    <span class="status-dot"></span>
+                    Connecting
+
+                </div>
+
+                <div class="admin-avatar"
+                     title="Administrator">
+                    A
+                </div>
+
+            </div>
+
+        </header>
+
+        <div class="workspace">
+
+            <!-- OVERVIEW -->
+
+            <section id="page-overview" class="page">
+
+                <div class="page-heading">
+
+                    <div>
+                        <div class="eyebrow">CONTROL PLANE / 01</div>
+
+                        <h1>Mission control<span>.</span></h1>
+
+                        <p>
+                            Your infrastructure, deployments
+                            and service health in one workspace.
+                        </p>
+                    </div>
+
+                    <button class="primary-button"
+                            data-action="register">
+                        <span>＋</span>
+                        Register application
+                    </button>
+
+                </div>
+
+                <!-- LIVE METRICS -->
+
+                <div id="dashboard-cards"
+                     class="metrics-grid">
+
+                    <div class="loading-state">
+                        Loading platform metrics...
+                    </div>
+
+                </div>
+
+                <!-- MAIN OVERVIEW PANELS -->
+
+                <div class="overview-grid">
+
+                    <article class="panel topology-panel">
+
+                        <div class="panel-heading">
+
+                            <div>
+                                <div class="eyebrow">
+                                    INFRASTRUCTURE / MAP
+                                </div>
+
+                                <h2>System topology</h2>
+                            </div>
+
+                            <span class="technical-label">
+                                SELECT A NODE
+                            </span>
+
+                        </div>
+
+                        <div class="topology" id="topology">
+
+                            <svg class="topology-connections"
+                                 viewBox="0 0 800 380"
+                                 preserveAspectRatio="none"
+                                 aria-hidden="true">
+
+                                <path class="connection-line"
+                                      d="M400 65 L144 155"/>
+
+                                <path class="connection-line"
+                                      d="M400 65 L656 155"/>
+
+                                <path class="connection-line"
+                                      d="M400 65 L144 285"/>
+
+                                <path class="connection-line"
+                                      d="M144 155 L656 155"/>
+
+                                <path class="connection-line"
+                                      d="M656 155 L656 285"/>
+
+                                <path class="connection-line"
+                                      d="M656 285 L400 340"/>
+
+                                <path class="connection-line"
+                                      d="M144 285 L400 340"/>
+
+                            </svg>
+
+                            <button class="topology-node"
+                                    data-node="backend"
+                                    style="--x:50%;--y:17%">
+
+                                <div class="iso-object backend-object">
+                                    <span class="iso-top">API</span>
+                                    <span class="iso-front"></span>
+                                    <span class="iso-side"></span>
+                                </div>
+
+                                <strong>Spring Boot</strong>
+
+                                <small>Control plane</small>
+
+                                <span id="node-backend-status"
+                                      class="node-status">
+                                    Checking
+                                </span>
+
+                            </button>
+
+                            <button class="topology-node"
+                                    data-node="jenkins"
+                                    style="--x:18%;--y:41%">
+
+                                <div class="iso-object jenkins-object">
+                                    <span class="iso-top">CI</span>
+                                    <span class="iso-front"></span>
+                                    <span class="iso-side"></span>
+                                </div>
+
+                                <strong>Jenkins</strong>
+
+                                <small>CI/CD engine</small>
+
+                                <span id="node-jenkins-status"
+                                      class="node-status">
+                                    Checking
+                                </span>
+
+                            </button>
+
+                            <button class="topology-node"
+                                    data-node="kubernetes"
+                                    style="--x:82%;--y:41%">
+
+                                <div class="iso-object cloud-object">
+                                    <span class="iso-top">K8</span>
+                                    <span class="iso-front"></span>
+                                    <span class="iso-side"></span>
+                                </div>
+
+                                <strong>AWS / K3s</strong>
+
+                                <small>Workload cluster</small>
+
+                                <span class="node-status">
+                                    External
+                                </span>
+
+                            </button>
+
+                            <button class="topology-node"
+                                    data-node="database"
+                                    style="--x:18%;--y:75%">
+
+                                <div class="iso-object database-object">
+                                    <span class="iso-top">DB</span>
+                                    <span class="iso-front"></span>
+                                    <span class="iso-side"></span>
+                                </div>
+
+                                <strong>MySQL</strong>
+
+                                <small>Persistent storage</small>
+
+                                <span id="node-database-status"
+                                      class="node-status">
+                                    Checking
+                                </span>
+
+                            </button>
+
+                            <button class="topology-node"
+                                    data-node="recovery"
+                                    style="--x:82%;--y:75%">
+
+                                <div class="iso-object recovery-object">
+                                    <span class="iso-top">↻</span>
+                                    <span class="iso-front"></span>
+                                    <span class="iso-side"></span>
+                                </div>
+
+                                <strong>Recovery engine</strong>
+
+                                <small>Self-healing</small>
+
+                                <span class="node-status">
+                                    Event driven
+                                </span>
+
+                            </button>
+
+                            <button class="topology-node"
+                                    data-node="monitoring"
+                                    style="--x:50%;--y:89%">
+
+                                <div class="iso-object monitoring-object">
+                                    <span class="iso-top">M</span>
+                                    <span class="iso-front"></span>
+                                    <span class="iso-side"></span>
+                                </div>
+
+                                <strong>Observability</strong>
+
+                                <small>Prometheus / Grafana</small>
+
+                            </button>
+
+                        </div>
+
+                        <div id="topology-details"
+                             class="topology-details"
+                             aria-live="polite">
+
+                            <span class="detail-indicator">◈</span>
+
+                            <div>
+                                <strong>Explore your infrastructure</strong>
+                                <p>
+                                    Select any component to inspect
+                                    its role in the platform.
+                                </p>
+                            </div>
+
+                        </div>
+
+                    </article>
+
+                    <article class="panel health-panel">
+
+                        <div class="panel-heading">
+
+                            <div>
+                                <div class="eyebrow">SERVICE HEALTH</div>
+                                <h2>Availability</h2>
+                            </div>
+
+                        </div>
+
+                        <div id="health-chart"
+                             class="health-chart">
+
+                            <div class="loading-state">
+                                Loading health data...
+                            </div>
+
+                        </div>
+
+                        <div id="health-legend"
+                             class="health-legend">
+                        </div>
+
+                        <button class="text-button"
+                                data-page="applications">
+                            Explore applications ↗
+                        </button>
+
+                    </article>
+
+                </div>
+
+                <!-- RECENT ACTIVITY -->
+
+                <article class="panel activity-panel">
+
+                    <div class="panel-heading">
+
+                        <div>
+                            <div class="eyebrow">
+                                OPERATIONS / EVENT STREAM
+                            </div>
+
+                            <h2>Recent activity</h2>
+                        </div>
+
+                        <span class="technical-label">
+                            LATEST EVENTS
+                        </span>
+
+                    </div>
+
+                    <div id="activity-feed">
+
+                        <div class="loading-state">
+                            Loading recent activity...
+                        </div>
+
+                    </div>
+
+                </article>
+
+            </section>
+
+            <!-- APPLICATIONS -->
+
+            <section id="page-applications"
+                     class="page" hidden>
+
+                <div class="page-heading">
+
+                    <div>
+                        <div class="eyebrow">WORKSPACE / 02</div>
+
+                        <h1>Applications<span>.</span></h1>
+
+                        <p>
+                            Register, monitor and manage
+                            your application services.
+                        </p>
+                    </div>
+
+                    <button class="primary-button"
+                            data-action="register">
+                        ＋ Register application
+                    </button>
+
+                </div>
+
+                <div class="filter-bar">
+
+                    <input id="application-search"
+                           type="search"
+                           placeholder="Search applications..."
+                           aria-label="Search applications">
+
+                    <select id="application-filter"
+                            aria-label="Filter applications">
+
+                        <option value="ALL">All applications</option>
+                        <option value="UP">Healthy</option>
+                        <option value="DOWN">Unavailable</option>
+                        <option value="UNKNOWN">Unknown</option>
+                        <option value="MANAGED">Managed</option>
+                        <option value="EXTERNAL">External</option>
+
+                    </select>
+
+                </div>
+
+                <div id="applications-grid"
+                     class="applications-grid">
+                </div>
+
+            </section>
+
+            <!-- DEPLOYMENTS -->
+
+            <section id="page-deployments"
+                     class="page" hidden>
+
+                <div class="page-heading">
+
+                    <div>
+                        <div class="eyebrow">WORKSPACE / 03</div>
+
+                        <h1>Deployments<span>.</span></h1>
+
+                        <p>
+                            Inspect Jenkins builds and follow
+                            the application delivery lifecycle.
+                        </p>
+                    </div>
+
+                    <button class="primary-button"
+                            data-action="deploy">
+                        ⇧ New deployment
+                    </button>
+
+                </div>
+
+                <div class="filter-bar">
+
+                    <select id="deployment-filter"
+                            aria-label="Filter deployments">
+
+                        <option value="ALL">All deployments</option>
+                        <option value="SUCCESS">Successful</option>
+                        <option value="FAILED">Failed</option>
+                        <option value="ACTIVE">In progress</option>
+                        <option value="TEST_COMPLETED">
+                            Integration tests
+                        </option>
+                        <option value="CANCELLED">Cancelled</option>
+
+                    </select>
+
+                </div>
+
+                <div id="deployment-list"
+                     class="deployment-list">
+                </div>
+
+            </section>
+
+            <!-- INCIDENTS -->
+
+            <section id="page-incidents"
+                     class="page" hidden>
+
+                <div class="page-heading">
+
+                    <div>
+                        <div class="eyebrow">WORKSPACE / 04</div>
+
+                        <h1>Incidents<span>.</span></h1>
+
+                        <p>
+                            Investigate service interruptions
+                            and track incident resolution.
+                        </p>
+                    </div>
+
+                </div>
+
+                <div class="filter-bar">
+
+                    <select id="incident-filter"
+                            aria-label="Filter incidents">
+
+                        <option value="ALL">All incidents</option>
+                        <option value="OPEN">Open</option>
+                        <option value="RECOVERING">Recovering</option>
+                        <option value="RESOLVED">Resolved</option>
+                        <option value="RECOVERY_FAILED">
+                            Recovery failed
+                        </option>
+
+                    </select>
+
+                    <select id="severity-filter"
+                            aria-label="Filter severity">
+
+                        <option value="ALL">All severities</option>
+                        <option value="CRITICAL">Critical</option>
+                        <option value="HIGH">High</option>
+                        <option value="MEDIUM">Medium</option>
+                        <option value="LOW">Low</option>
+
+                    </select>
+
+                </div>
+
+                <div id="incident-list"
+                     class="incident-list">
+                </div>
+
+            </section>
+
+            <!-- RECOVERY HISTORY -->
+
+            <section id="page-recoveries"
+                     class="page" hidden>
+
+                <div class="page-heading">
+
+                    <div>
+                        <div class="eyebrow">WORKSPACE / 05</div>
+
+                        <h1>Recovery history<span>.</span></h1>
+
+                        <p>
+                            Explore automated recovery attempts,
+                            rollback actions and health verification.
+                        </p>
+                    </div>
+
+                </div>
+
+                <div id="recovery-list"
+                     class="recovery-list">
+                </div>
+
+            </section>
+
+            <!-- SECURITY SCANS -->
+
+            <section id="page-security"
+                     class="page" hidden>
+
+                <div class="page-heading">
+
+                    <div>
+                        <div class="eyebrow">WORKSPACE / 06</div>
+
+                        <h1>Security scans<span>.</span></h1>
+
+                        <p>
+                            Inspect container vulnerabilities
+                            and deployment security decisions.
+                        </p>
+                    </div>
+
+                </div>
+
+                <div class="security-policy">
+
+                    <div class="policy-symbol">⬡</div>
+
+                    <div>
+                        <strong>Deployment security policy</strong>
+
+                        <p>
+                            Critical vulnerabilities or scanner errors
+                            block deployment. High vulnerabilities
+                            produce a warning.
+                        </p>
+                    </div>
+
+                </div>
+
+                <div id="security-list"
+                     class="security-list">
+                </div>
+
+            </section>
+
+        </div>
+
+        <footer class="main-footer">
+
+            <span>UptimeOps — DevSecOps Platform</span>
+
+            <span>Powered by Spring Boot · Jenkins · Kubernetes</span>
+
+        </footer>
+
+    </main>
+
+</div>
+
+<!-- APPLICATION REGISTRATION DIALOG -->
+
+<dialog id="registration-dialog" class="modal">
+
+    <form id="registration-form">
+
+        <div class="modal-heading">
+
+            <div>
+                <div class="eyebrow">ADD SERVICE</div>
+                <h2>Register application</h2>
+            </div>
+
+            <button type="button"
+                    class="icon-button"
+                    data-close="registration-dialog"
+                    aria-label="Close">
+                ×
+            </button>
+
+        </div>
+
+        <label for="app-name">
+            Application name
+        </label>
+
+        <input id="app-name"
+               name="name"
+               type="text"
+               placeholder="my-application"
+               maxlength="63"
+               pattern="[a-zA-Z0-9]([a-zA-Z0-9\-]*[a-zA-Z0-9])?"
+               required>
+
+        <label for="app-description">
+            Description
+        </label>
+
+        <textarea id="app-description"
+                  name="description"
+                  maxlength="500"
+                  rows="3"
+                  placeholder="What does this application do?">
+        </textarea>
+
+        <label for="app-type">
+            Application type
+        </label>
+
+        <select id="app-type" name="type">
+
+            <option value="EXTERNAL">
+                External — Monitoring only
+            </option>
+
+            <option value="MANAGED">
+                Managed — CI/CD and monitoring
+            </option>
+
+        </select>
+
+        <div id="external-fields">
+
+            <label for="app-health-url">
+                Approved health endpoint
+            </label>
+
+            <select id="app-health-url" name="healthUrl">
+
+                <option value="https://example.com">
+                    Example website
+                </option>
+
+                <option value="http://127.0.0.1:8082/actuator/health">
+                    Local DemoShop
+                </option>
+
+            </select>
+
+        </div>
+
+        <div id="managed-fields" hidden>
+
+            <label for="app-repository">
+                Approved GitHub repository
+            </label>
+
+            <input id="app-repository"
+                   name="repositoryUrl"
+                   value="https://github.com/Shanmukha-varun/uptimeops-sample-spring-app"
+                   readonly>
+
+            <label for="app-branch">
+                Branch
+            </label>
+
+            <input id="app-branch"
+                   name="branch"
+                   value="main"
+                   readonly>
+
+        </div>
+
+        <p class="form-hint">
+            Only approved repositories and health endpoints
+            are permitted by the platform security policy.
+        </p>
+
+        <div id="registration-error"
+             class="form-error"
+             role="alert"
+             hidden>
+        </div>
+
+        <div class="modal-actions">
+
+            <button type="button"
+                    class="secondary-button"
+                    data-close="registration-dialog">
+                Cancel
+            </button>
+
+            <button type="submit"
+                    class="primary-button">
+                Register application
+            </button>
+
+        </div>
+
+    </form>
+
+</dialog>
+
+<!-- DEPLOYMENT DIALOG -->
+
+<dialog id="deployment-dialog" class="modal">
+
+    <form id="deployment-form">
+
+        <div class="modal-heading">
+
+            <div>
+                <div class="eyebrow">CI/CD PIPELINE</div>
+                <h2>New deployment</h2>
+            </div>
+
+            <button type="button"
+                    class="icon-button"
+                    data-close="deployment-dialog"
+                    aria-label="Close">
+                ×
+            </button>
+
+        </div>
+
+        <label for="deployment-application">
+            Managed application
+        </label>
+
+        <select id="deployment-application"
+                name="applicationId"
+                required>
+        </select>
+
+        <div class="deployment-preview">
+
+            <div class="preview-step">01 — Build</div>
+            <div class="preview-step">02 — Test</div>
+            <div class="preview-step">03 — Scan</div>
+            <div class="preview-step">04 — Deploy</div>
+            <div class="preview-step">05 — Verify</div>
+
+        </div>
+
+        <p id="deployment-mode-notice"
+           class="form-hint">
+            Current Jenkins pipeline is configured for integration
+            testing. No Kubernetes deployment is performed yet.
+        </p>
+
+        <div id="deployment-error"
+             class="form-error"
+             role="alert"
+             hidden>
+        </div>
+
+        <div class="modal-actions">
+
+            <button type="button"
+                    class="secondary-button"
+                    data-close="deployment-dialog">
+                Cancel
+            </button>
+
+            <button type="submit"
+                    class="primary-button">
+                Trigger Jenkins
+            </button>
+
+        </div>
+
+    </form>
+
+</dialog>
+
+<!-- INTERACTIVE INSPECTION DRAWER -->
+
+<dialog id="inspection-dialog"
+        class="inspection-drawer">
+
+    <div class="drawer-header">
+
+        <div>
+            <div class="eyebrow">RESOURCE INSPECTOR</div>
+            <h2 id="inspection-title">Resource details</h2>
+        </div>
+
+        <button class="icon-button"
+                data-close="inspection-dialog"
+                aria-label="Close inspector">
+            ×
+        </button>
+
+    </div>
+
+    <div id="inspection-content"
+         class="inspection-content">
+    </div>
+
+</dialog>
+
+<!-- NOTIFICATIONS -->
+
+<div id="toast-container"
+     class="toast-container"
+     aria-live="polite">
+</div>
+
+</body>
+</html>

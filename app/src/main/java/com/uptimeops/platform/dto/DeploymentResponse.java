@@ -2,7 +2,6 @@
 package com.uptimeops.platform.dto;
 
 import com.uptimeops.platform.entity.Deployment;
-
 import com.uptimeops.platform.enums.DeploymentStatus;
 import com.uptimeops.platform.enums.JenkinsSubmissionStatus;
 
@@ -108,7 +107,6 @@ public record DeploymentResponse(
             deployment.getCompletedAt(),
 
             deployment.getUpdatedAt()
-
         );
     }
 }

@@ -17,6 +17,7 @@ public interface RecoveryRecordRepository
     Optional<RecoveryRecord> findByRecoveryId(
             String recoveryId);
 
+    Optional<RecoveryRecord> findByEventId(String eventId);
     List<RecoveryRecord>
     findByIncidentIdOrderByAttemptNumberAsc(
             Long incidentId);
