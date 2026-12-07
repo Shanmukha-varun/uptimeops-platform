@@ -43,17 +43,17 @@ def run_cmd(cmd, timeout=150):
         return 1, "", str(exc)
 
 
-def send_webhook(app_name, namespace, action, status, reason, attempt):
+def send_webhook(app_name, namespace, trigger, action, details, outcome, health_verified):
     payload = {
-        "event_id": str(uuid.uuid4()),
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-        "app_name": app_name,
-        "namespace": namespace,
+        "eventId": str(uuid.uuid4()),
+        "appName": app_name,
+        "trigger": trigger,
         "action": action,
-        "status": status,
-        "reason": reason,
-        "attempt": attempt,
-        "max_retries": MAX_RETRIES_PER_APP,
+        "details": details,
+        "outcome": outcome,
+        "namespace": namespace,
+        "healthVerified": bool(health_verified),
+        "recoveredAt": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%S.%fZ"),
     }
 
     if not WEBHOOK_URL:
@@ -62,36 +62,42 @@ def send_webhook(app_name, namespace, action, status, reason, attempt):
 
     headers = {"Content-Type": "application/json"}
     if WEBHOOK_SECRET:
-        headers["X-UptimeOps-Token"] = WEBHOOK_SECRET
+        headers["X-UptimeOps-Webhook-Secret"] = WEBHOOK_SECRET
 
     for delivery_attempt in range(1, WEBHOOK_RETRIES + 1):
         try:
             resp = requests.post(WEBHOOK_URL, json=payload, headers=headers, timeout=10)
             if 200 <= resp.status_code < 300:
                 logger.info(
-                    "Webhook delivered (%s) for %s [event_id=%s]",
+                    "Webhook delivered (%s) for %s [eventId=%s]",
                     resp.status_code,
                     app_name,
-                    payload["event_id"],
+                    payload["eventId"],
                 )
                 return True
             logger.warning(
-                "Webhook returned HTTP %s (attempt %d/%d): %s",
+                "Webhook returned HTTP %s (attempt %d/%d, eventId=%s): %s",
                 resp.status_code,
                 delivery_attempt,
                 WEBHOOK_RETRIES,
+                payload["eventId"],
                 resp.text[:200],
             )
         except requests.RequestException as exc:
             logger.warning(
-                "Webhook request failed (attempt %d/%d): %s",
+                "Webhook request failed (attempt %d/%d, eventId=%s): %s",
                 delivery_attempt,
                 WEBHOOK_RETRIES,
+                payload["eventId"],
                 exc,
             )
         time.sleep(2 * delivery_attempt)
 
-    logger.error("Webhook delivery failed after %d attempts for event_id=%s", WEBHOOK_RETRIES, payload["event_id"])
+    logger.error(
+        "Webhook delivery failed after %d attempts for eventId=%s",
+        WEBHOOK_RETRIES,
+        payload["eventId"],
+    )
     return False
 
 
@@ -136,19 +142,20 @@ def check_deployment_pods_unhealthy(app_name):
         ["kubectl", "get", "pods", "-n", NAMESPACE, "-l", f"app={app_name}", "-o", "json"]
     )
     if rc != 0:
-        return True, f"Failed to query pods (rc={rc}): {err}"
+        return True, "PodQueryError", f"Failed to query pods (rc={rc}): {err}"
 
     pods = json.loads(out).get("items", [])
     if not pods:
-        return True, "No pods found for deployment"
+        return True, "NoPodsFound", "No pods found for deployment"
 
     bad_reasons = {"CrashLoopBackOff", "ImagePullBackOff", "ErrImagePull", "CreateContainerConfigError"}
     for pod in pods:
         for cs in pod.get("status", {}).get("containerStatuses", []):
             waiting = cs.get("state", {}).get("waiting", {})
-            if waiting.get("reason") in bad_reasons:
-                return True, f"Pod {pod['metadata']['name']} in {waiting['reason']}"
-    return False, "Pods look healthy"
+            reason = waiting.get("reason")
+            if reason in bad_reasons:
+                return True, reason, f"Pod {pod['metadata']['name']} in {reason}"
+    return False, "Healthy", "Pods look healthy"
 
 
 def verify_app_http_health(app_name):
@@ -162,6 +169,7 @@ def verify_app_http_health(app_name):
     if not items:
         return False, f"No service found with label app={app_name}"
     svc = items[0]
+
     ports = svc.get("spec", {}).get("ports", [])
     if not ports:
         return False, "No ports defined on service"
@@ -180,9 +188,13 @@ def verify_app_http_health(app_name):
         return False, f"Health endpoint unreachable at {url}: {exc}"
 
 
-def recover_deployment(app_name, reason):
+def recover_deployment(app_name, trigger, reason_details):
     if app_name in halted_apps:
-        logger.warning("Skipping %s: recovery halted after reaching MAX_RETRIES_PER_APP=%d", app_name, MAX_RETRIES_PER_APP)
+        logger.warning(
+            "HALTED: Skipping %s after reaching MAX_RETRIES_PER_APP=%d (retained in engine logs only).",
+            app_name,
+            MAX_RETRIES_PER_APP,
+        )
         return
 
     attempt = retry_counts.get(app_name, 0) + 1
@@ -190,17 +202,29 @@ def recover_deployment(app_name, reason):
 
     if attempt > MAX_RETRIES_PER_APP:
         halted_apps.add(app_name)
-        logger.error("Halting recovery for %s after %d failed attempts", app_name, MAX_RETRIES_PER_APP)
-        send_webhook(app_name, NAMESPACE, "halt", "HALTED", f"Exceeded max retries ({MAX_RETRIES_PER_APP}): {reason}", attempt)
+        logger.error(
+            "HALTED: Exceeded MAX_RETRIES_PER_APP=%d for %s (trigger=%s, details=%s). Retaining locally; not sending webhook.",
+            MAX_RETRIES_PER_APP,
+            app_name,
+            trigger,
+            reason_details,
+        )
         return
 
-    logger.warning("Triggering rollback for %s (attempt %d/%d): %s", app_name, attempt, MAX_RETRIES_PER_APP, reason)
+    logger.warning(
+        "Triggering rollback for %s (attempt %d/%d, trigger=%s): %s",
+        app_name,
+        attempt,
+        MAX_RETRIES_PER_APP,
+        trigger,
+        reason_details,
+    )
 
     rc_undo, _, err_undo = run_cmd(["kubectl", "rollout", "undo", f"deployment/{app_name}", "-n", NAMESPACE])
     if rc_undo != 0:
         msg = f"kubectl rollout undo failed (rc={rc_undo}): {err_undo}"
         logger.error(msg)
-        send_webhook(app_name, NAMESPACE, "rollback", "FAILED", msg, attempt)
+        send_webhook(app_name, NAMESPACE, trigger, "rollback", msg, "rollback_failed", False)
         return
 
     rc_status, _, err_status = run_cmd(
@@ -209,17 +233,19 @@ def recover_deployment(app_name, reason):
     if rc_status != 0:
         msg = f"Rollout verification failed (rc={rc_status}): {err_status}"
         logger.error(msg)
-        send_webhook(app_name, NAMESPACE, "rollback", "FAILED", msg, attempt)
+        send_webhook(app_name, NAMESPACE, trigger, "rollback", msg, "rollback_failed", False)
         return
 
     healthy, health_msg = verify_app_http_health(app_name)
     if healthy:
+        details = f"Pod failure detected ({reason_details}) and deployment rollback performed ({health_msg})"
         logger.info("Recovery verified for %s: %s", app_name, health_msg)
         retry_counts[app_name] = 0
-        send_webhook(app_name, NAMESPACE, "rollback", "RECOVERED", f"{reason} -> {health_msg}", attempt)
+        send_webhook(app_name, NAMESPACE, trigger, "rollback", details, "verified_healthy", True)
     else:
+        details = f"Rollback completed but post-recovery health check failed: {health_msg}"
         logger.error("Post-recovery health check failed for %s: %s", app_name, health_msg)
-        send_webhook(app_name, NAMESPACE, "rollback", "FAILED", health_msg, attempt)
+        send_webhook(app_name, NAMESPACE, trigger, "rollback", details, "health_check_failed", False)
 
 
 def main():
@@ -233,11 +259,14 @@ def main():
         for dep in get_managed_deployments():
             app_name = dep["metadata"]["name"]
 
-            unhealthy, reason = check_deployment_pods_unhealthy(app_name)
+            unhealthy, trigger, reason_details = check_deployment_pods_unhealthy(app_name)
             if unhealthy:
-                recover_deployment(app_name, reason)
+                recover_deployment(app_name, trigger, reason_details)
             elif is_rollout_in_progress(dep):
-                logger.info("Rollout in progress for %s (no hard pod errors); skipping to avoid Jenkins conflict.", app_name)
+                logger.info(
+                    "Rollout in progress for %s (no hard pod errors); skipping to avoid Jenkins conflict.",
+                    app_name,
+                )
                 continue
             else:
                 if retry_counts.get(app_name, 0) > 0 or app_name in halted_apps:
