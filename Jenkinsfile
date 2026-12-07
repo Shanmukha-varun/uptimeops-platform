@@ -101,7 +101,7 @@ pipeline {
 
         PLATFORM_REPO = 'https://github.com/Shanmukha-varun/uptimeops-platform.git'
 
-        PLATFORM_BRANCH = 'feat/app-core'
+        PLATFORM_BRANCH = 'main'
 
         DEPLOY_NAMESPACE = 'default'
 
