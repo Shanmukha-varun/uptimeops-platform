@@ -3,7 +3,6 @@ package com.uptimeops.platform.service;
 
 import com.uptimeops.platform.dto.HealthCheckResult;
 import com.uptimeops.platform.entity.Application;
-import com.uptimeops.platform.enums.ApplicationType;
 import com.uptimeops.platform.repository.ApplicationRepository;
 import com.uptimeops.platform.exception.ApplicationException;
 
@@ -64,12 +63,7 @@ public class MonitoringScheduler {
 
         for (Application application : applications) {
 
-            // Managed monitoring will be integrated later
-            if (application.getType()
-                    != ApplicationType.EXTERNAL) {
 
-                continue;
-            }
 
             if (application.getHealthUrl() == null
                     || application.getHealthUrl().isBlank()) {

@@ -5,6 +5,10 @@ import com.uptimeops.platform.dto.DeploymentResponse;
 import com.uptimeops.platform.dto.DeploymentWebhookRequest;
 
 import com.uptimeops.platform.entity.Deployment;
+import com.uptimeops.platform.entity.Application;
+import com.uptimeops.platform.enums.ApplicationStatus;
+import com.uptimeops.platform.enums.ApplicationType;
+import com.uptimeops.platform.repository.ApplicationRepository;
 import com.uptimeops.platform.entity.SecurityScan;
 import com.uptimeops.platform.enums.SecurityScanStatus;
 import com.uptimeops.platform.repository.SecurityScanRepository;
@@ -27,6 +31,8 @@ public class DeploymentLifecycleService {
 
     private final DeploymentRepository deploymentRepository;
 
+    private final ApplicationRepository applicationRepository;
+
     private final SecurityScanRepository securityScanRepository;
 
     private static final Set<DeploymentStatus> TERMINAL_STATUSES =
@@ -39,10 +45,12 @@ public class DeploymentLifecycleService {
 
     public DeploymentLifecycleService(
             DeploymentRepository deploymentRepository,
-            SecurityScanRepository securityScanRepository) {
+            SecurityScanRepository securityScanRepository,
+            ApplicationRepository applicationRepository) {
 
         this.deploymentRepository = deploymentRepository;
         this.securityScanRepository = securityScanRepository;
+        this.applicationRepository = applicationRepository;
     }
 
     @Transactional
@@ -237,6 +245,11 @@ public class DeploymentLifecycleService {
             deployment.setServiceUrl(request.serviceUrl());
         }
 
+        if (incoming == DeploymentStatus.SUCCESS) {
+
+            activateManagedApplication(deployment, request);
+        }
+
         deployment.setStatus(incoming);
 
         if (!isBlank(request.message())) {
@@ -253,6 +266,56 @@ public class DeploymentLifecycleService {
                 deploymentRepository.saveAndFlush(deployment);
 
         return DeploymentResponse.fromEntity(saved);
+    }
+
+    private void activateManagedApplication(
+            Deployment deployment,
+            DeploymentWebhookRequest request) {
+
+        String approvedServiceUrl =
+                "http://40.192.100.121:30081";
+
+        if (!approvedServiceUrl.equals(request.serviceUrl()) ||
+                !"default".equals(request.namespace())) {
+
+            throw new ApplicationException(
+                    HttpStatus.BAD_REQUEST,
+                    "Unapproved managed application endpoint"
+            );
+        }
+
+        Application application = applicationRepository
+                .findByIdForUpdate(
+                        deployment.getApplication().getId())
+                .orElseThrow(() -> new ApplicationException(
+                        HttpStatus.NOT_FOUND,
+                        "Managed application not found"
+                ));
+
+        if (application.getType() != ApplicationType.MANAGED ||
+                !"demoshop-managed".equals(application.getName())) {
+
+            throw new ApplicationException(
+                    HttpStatus.CONFLICT,
+                    "Application is not an approved managed target"
+            );
+        }
+
+        application.setNamespace(request.namespace());
+
+        application.setServiceUrl(approvedServiceUrl);
+
+        application.setHealthUrl(
+                approvedServiceUrl + "/actuator/health");
+
+        application.setMonitoringEnabled(true);
+
+        // The monitoring scheduler will independently verify health.
+        application.setStatus(ApplicationStatus.UNKNOWN);
+
+        application.setLastCheckedAt(null);
+
+        applicationRepository.save(application);
     }
 
     private void enforceSecurityGate(Deployment deployment) {

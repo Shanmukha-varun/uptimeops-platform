@@ -195,7 +195,12 @@ public ApplicationResponse updateMonitoring(
 
     if (enabled) {
 
-        if (application.getType() == ApplicationType.MANAGED) {
+        if (application.getType() == ApplicationType.MANAGED &&
+                (!"http://40.192.100.121:30081".equals(
+                        application.getServiceUrl()) ||
+                 !"default".equals(application.getNamespace()) ||
+                 !"http://40.192.100.121:30081/actuator/health".equals(
+                        application.getHealthUrl()))) {
 
             throw new ApplicationException(
                     HttpStatus.CONFLICT,

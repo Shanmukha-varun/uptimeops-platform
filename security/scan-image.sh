@@ -21,6 +21,7 @@ echo "[TRIVY] Scanning container image: $IMAGE_TAG"
 trivy image \
     --timeout 60m \
     --db-repository ghcr.io/aquasecurity/trivy-db:2 \
+    --java-db-repository public.ecr.aws/aquasecurity/trivy-java-db:1 \
     --scanners vuln \
     --exit-code 0 \
     --format json \

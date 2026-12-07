@@ -109,13 +109,9 @@ pipeline {
 
         NODE_PORT = '30081'
 
-        COMMIT_HASH = ''
 
-        IMAGE_TAG = ''
 
-        SERVICE_URL = ''
 
-        CALLBACK_STARTED = 'false'
 
         GODEBUG = 'http2client=0'
     }
