@@ -5,6 +5,9 @@ import com.uptimeops.platform.dto.DeploymentResponse;
 import com.uptimeops.platform.dto.DeploymentWebhookRequest;
 
 import com.uptimeops.platform.entity.Deployment;
+import com.uptimeops.platform.entity.SecurityScan;
+import com.uptimeops.platform.enums.SecurityScanStatus;
+import com.uptimeops.platform.repository.SecurityScanRepository;
 
 import com.uptimeops.platform.enums.DeploymentStatus;
 import com.uptimeops.platform.enums.JenkinsSubmissionStatus;
@@ -24,6 +27,8 @@ public class DeploymentLifecycleService {
 
     private final DeploymentRepository deploymentRepository;
 
+    private final SecurityScanRepository securityScanRepository;
+
     private static final Set<DeploymentStatus> TERMINAL_STATUSES =
             Set.of(
                     DeploymentStatus.SUCCESS,
@@ -33,9 +38,11 @@ public class DeploymentLifecycleService {
             );
 
     public DeploymentLifecycleService(
-            DeploymentRepository deploymentRepository) {
+            DeploymentRepository deploymentRepository,
+            SecurityScanRepository securityScanRepository) {
 
         this.deploymentRepository = deploymentRepository;
+        this.securityScanRepository = securityScanRepository;
     }
 
     @Transactional
@@ -144,6 +151,44 @@ public class DeploymentLifecycleService {
             );
         }
 
+        // Freeze image identity after entering the scanning stage.
+
+        if (!integrationTest &&
+                (current == DeploymentStatus.SCANNING ||
+                 current == DeploymentStatus.DEPLOYING ||
+                 current == DeploymentStatus.VERIFYING)) {
+
+            if (!isBlank(request.imageTag()) &&
+                    !request.imageTag().equals(
+                            deployment.getImageTag())) {
+
+                throw new ApplicationException(
+                        HttpStatus.CONFLICT,
+                        "Scanned image identity cannot be changed"
+                );
+            }
+        }
+
+        if (incoming == DeploymentStatus.SCANNING &&
+                isBlank(request.imageTag()) &&
+                isBlank(deployment.getImageTag())) {
+
+            throw new ApplicationException(
+                    HttpStatus.BAD_REQUEST,
+                    "Image identity is required before scanning"
+            );
+        }
+
+        // Fail closed unless a valid scan approves this image.
+
+        if (!integrationTest &&
+                (incoming == DeploymentStatus.DEPLOYING ||
+                 incoming == DeploymentStatus.VERIFYING ||
+                 incoming == DeploymentStatus.SUCCESS)) {
+
+            enforceSecurityGate(deployment);
+        }
+
         // A real successful deployment requires deployment metadata
 
         if (incoming == DeploymentStatus.SUCCESS) {
@@ -208,6 +253,35 @@ public class DeploymentLifecycleService {
                 deploymentRepository.saveAndFlush(deployment);
 
         return DeploymentResponse.fromEntity(saved);
+    }
+
+    private void enforceSecurityGate(Deployment deployment) {
+
+        SecurityScan scan = securityScanRepository
+                .findFirstByDeploymentIdOrderByCreatedAtDesc(
+                        deployment.getId())
+                .orElseThrow(() -> new ApplicationException(
+                        HttpStatus.CONFLICT,
+                        "Security gate blocked: no scan result"
+                ));
+
+        if (isBlank(deployment.getImageTag()) ||
+                !deployment.getImageTag().equals(scan.getImageTag())) {
+
+            throw new ApplicationException(
+                    HttpStatus.CONFLICT,
+                    "Security gate blocked: image mismatch"
+            );
+        }
+
+        if (scan.getStatus() != SecurityScanStatus.PASS &&
+                scan.getStatus() != SecurityScanStatus.WARN) {
+
+            throw new ApplicationException(
+                    HttpStatus.CONFLICT,
+                    "Security gate blocked: " + scan.getStatus()
+            );
+        }
     }
 
     private boolean isValidTransition(
